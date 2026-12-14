@@ -1,15 +1,23 @@
 import jwt from "jsonwebtoken";
-import { fromNodeHeaders } from "better-auth/node";
+import { ObjectId } from "mongodb";
 import { col } from "./db.js";
 
 let authRef;
 export const setAuth = (a) => (authRef = a);
 
 async function userFromSession(req) {
+  // Verify the Better Auth session cookie directly against the session collection.
+  // (auth.api.getSession proved brittle with Express request headers across BA versions.)
   try {
-    const s = await authRef.api.getSession({ headers: fromNodeHeaders(req) });
-    return s?.user || null;
-  } catch { return null; }
+    const raw = req.headers.cookie || "";
+    const m = raw.match(/(?:__Secure-)?better-auth\.session_token=([^;]+)/);
+    if (!m) return null;
+    const token = decodeURIComponent(m[1]).split(".")[0];
+    const session = await col("session").findOne({ token });
+    if (!session || new Date(session.expiresAt) < new Date()) return null;
+    const user = await col("user").findOne({ _id: session.userId });
+    return user || await col("user").findOne({ _id: String(session.userId) });
+  } catch (e) { console.error("session lookup error:", String(e?.message || e).slice(0, 200)); return null; }
 }
 function userFromJwt(req) {
   const h = req.headers.authorization || "";
@@ -21,7 +29,11 @@ function userFromJwt(req) {
 // Verifies Better Auth session cookie OR Bearer JWT (issued by GET /api/auth-token).
 export async function requireAuth(req, res, next) {
   const tokenUser = userFromJwt(req);
-  let user = tokenUser?.id ? await col("user").findOne({ _id: tokenUser.id }) : null;
+  let user = null;
+  if (tokenUser?.id) {
+    user = await col("user").findOne({ _id: tokenUser.id })
+      || (ObjectId && ObjectId.isValid(tokenUser.id) ? await col("user").findOne({ _id: new ObjectId(tokenUser.id) }) : null);
+  }
   if (!user) {
     const su = await userFromSession(req);
     if (su) user = await col("user").findOne({ _id: su._id || su.id }) || su;
