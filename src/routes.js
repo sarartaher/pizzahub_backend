@@ -36,6 +36,7 @@ r.get("/menu-items/mine", requireAuth, requireRole("vendor"), async (req, res) =
   res.json(await Promise.all(items.map(enrich)));
 });
 
+export const isPremium = (u) => u?.subscriptionPlan === "premium" && (!u.subscriptionExpiresAt || new Date(u.subscriptionExpiresAt) > new Date());
 async function activeCount(vendorId) {
   return col("menuItems").countDocuments({ vendorId, status: { $in: ["approved", "inactive"] } });
 }
@@ -51,7 +52,7 @@ function validateItem(b) {
 r.post("/menu-items", requireAuth, requireRole("vendor"), async (req, res) => {
   const err = validateItem(req.body); if (err) return res.status(400).json({ message: err });
   const me = await col("user").findOne({ _id: oid(req.user.id) });
-  if (me?.subscriptionPlan !== "premium" && (await activeCount(req.user.id)) >= 3)
+  if (!isPremium(me) && (await activeCount(req.user.id)) >= 3)
     return res.status(403).json({ message: "Free plan allows max 3 active items. Upgrade to Premium for unlimited items.", code: "FREE_PLAN_LIMIT" });
   const doc = {
     vendorId: req.user.id, itemName: req.body.itemName.trim(), category: req.body.category,
@@ -86,7 +87,7 @@ r.patch("/menu-items/:id", requireAuth, async (req, res) => {
     if (req.body.status === "inactive" && item.status === "approved") patch.status = "inactive";
     else if (req.body.status === "approved" && item.status === "inactive") {
       const me = await col("user").findOne({ _id: oid(req.user.id) });
-      if (me?.subscriptionPlan !== "premium" && (await activeCount(req.user.id)) >= 3)
+      if (!isPremium(me) && (await activeCount(req.user.id)) >= 3)
         return res.status(403).json({ message: "Free plan allows max 3 active items. Upgrade to Premium.", code: "FREE_PLAN_LIMIT" });
       patch.status = "approved";
     }
@@ -321,3 +322,4 @@ export async function handleStripeWebhook(req, res) {
   res.json({ received: true });
 }
 export default r;
+
