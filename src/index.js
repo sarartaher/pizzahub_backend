@@ -8,7 +8,7 @@ import { setAuth } from "./middleware.js";
 import routes, { handleStripeWebhook } from "./routes.js";
 
 const app = express();
-app.use(cors({ origin: process.env.CLIENT_URL || "http://localhost:3000", credentials: true }));
+app.use(cors({ origin: [...new Set([...(process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean), "https://pizzahub-two-nu.vercel.app"])], credentials: true }));
 
 await connectDB();
 const auth = createAuth();
