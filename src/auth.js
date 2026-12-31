@@ -12,7 +12,14 @@ export function createAuth() {
     appName: "PizzaHub",
     secret: process.env.BETTER_AUTH_SECRET || process.env.JWT_SECRET || "dev-only-change-me-secret-please",
     baseURL: process.env.BETTER_AUTH_URL || "http://localhost:5000",
-    trustedOrigins: [...new Set([...(process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean), "https://pizzahub-two-nu.vercel.app"])],
+    trustedOrigins: [...new Set([
+      ...(process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean),
+      ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
+      "https://pizzahub-two-nu.vercel.app",
+    ])],
+    advanced: process.env.NODE_ENV === "production" || process.env.VERCEL
+      ? { defaultCookieAttributes: { sameSite: "none", secure: true } }
+      : undefined,
     database: mongodbAdapter(db),
     emailAndPassword: { enabled: true, minPasswordLength: 6, maxPasswordLength: 128 },
     socialProviders: social,

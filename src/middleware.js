@@ -26,8 +26,7 @@ function userFromJwt(req) {
   catch { return null; }
 }
 
-// Verifies Better Auth session cookie OR Bearer JWT (issued by GET /api/auth-token).
-export async function requireAuth(req, res, next) {
+async function resolveUser(req) {
   const tokenUser = userFromJwt(req);
   let user = null;
   if (tokenUser?.id) {
@@ -38,6 +37,19 @@ export async function requireAuth(req, res, next) {
     const su = await userFromSession(req);
     if (su) user = await col("user").findOne({ _id: su._id || su.id }) || su;
   }
+  return user;
+}
+
+// Attaches req.user when a valid credential is present, without failing anonymous requests.
+export async function optionalAuth(req, _res, next) {
+  const user = await resolveUser(req);
+  if (user && !user.isBlocked) req.user = { ...user, id: String(user._id || user.id) };
+  next();
+}
+
+// Verifies Better Auth session cookie OR Bearer JWT (issued by GET /api/auth-token).
+export async function requireAuth(req, res, next) {
+  const user = await resolveUser(req);
   if (!user) return res.status(401).json({ message: "Unauthorized. Please sign in." });
   if (user.isBlocked) return res.status(403).json({ message: "Your account has been blocked." });
   req.user = { ...user, id: String(user._id || user.id) };

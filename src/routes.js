@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import multer from "multer";
 import Stripe from "stripe";
 import { col, getDB } from "./db.js";
-import { requireAuth, requireRole, issueToken } from "./middleware.js";
+import { requireAuth, optionalAuth, requireRole, issueToken } from "./middleware.js";
 
 const r = express.Router();
 const oid = (s) => { try { return new ObjectId(s); } catch { return null; } };
@@ -63,11 +63,11 @@ r.post("/menu-items", requireAuth, requireRole("vendor"), async (req, res) => {
   res.status(201).json({ ...doc, id: String(insertedId), _id: insertedId });
 });
 
-r.get("/menu-items/:id", async (req, res) => {
+r.get("/menu-items/:id", optionalAuth, async (req, res) => {
   const item = oid(req.params.id) && await col("menuItems").findOne({ _id: oid(req.params.id) });
   if (!item) return res.status(404).json({ message: "Menu item not found." });
-  if (item.status !== "approved" && req.user?.role !== "admin") {
-    // pending/rejected/inactive only visible to its owner via /mine list; detail requires session check below
+  if (item.status !== "approved" && req.user?.role !== "admin" && item.vendorId !== req.user?.id) {
+    return res.status(404).json({ message: "Menu item not found." });
   }
   res.json(await enrich(item));
 });
@@ -247,9 +247,13 @@ r.get("/transactions", requireAuth, async (req, res) => {
 
 // ---------- Stripe ----------
 const stripe = () => process.env.STRIPE_SECRET_KEY ? new Stripe(process.env.STRIPE_SECRET_KEY) : null;
-async function activatePremium(tx) {
-  if (!tx || tx.status === "paid" && tx.activatedAt) return;
-  await col("transactions").updateOne({ _id: tx._id }, { $set: { status: "paid", activatedAt: new Date() } });
+async function activatePremium(tx, subscriptionId) {
+  if (!tx || (tx.status === "paid" && tx.activatedAt)) return;
+  const subId = subscriptionId || tx.stripeSubscriptionId || null;
+  await col("transactions").updateOne(
+    { _id: tx._id },
+    { $set: { status: "paid", activatedAt: new Date(), ...(subId ? { stripeSubscriptionId: subId } : {}) } }
+  );
   const expires = new Date(Date.now() + 30 * 24 * 3600 * 1000);
   await col("user").updateOne({ _id: oid(tx.vendorId) }, { $set: { subscriptionPlan: "premium", subscriptionExpiresAt: expires } });
 }
@@ -257,16 +261,16 @@ r.post("/payments/create-checkout", requireAuth, requireRole("vendor"), async (r
   const s = stripe();
   if (!s) return res.status(503).json({ message: "Stripe is not configured on the server (STRIPE_SECRET_KEY missing)." });
   const priceId = process.env.STRIPE_PRICE_ID;
-  const base = process.env.CLIENT_URL || "http://localhost:3000";
+  const hasRealPrice = Boolean(priceId && !priceId.includes("..."));
+  const base = (process.env.CLIENT_URL || "http://localhost:3000").split(",")[0].trim();
   const session = await s.checkout.sessions.create({
-    mode: priceId ? "subscription" : "payment",
-    line_items: priceId ? [{ price: priceId, quantity: 1 }] : [{
+    mode: "subscription",
+    line_items: hasRealPrice ? [{ price: priceId, quantity: 1 }] : [{
       price_data: { currency: "usd", product_data: { name: "PizzaHub Premium (Vendor)", description: "Unlimited menu items, premium badge & featured placement" }, unit_amount: 2900, recurring: { interval: "month" } }, quantity: 1,
     }],
     success_url: `${base}/payment/success?session_id={CHECKOUT_SESSION_ID}`,
     cancel_url: `${base}/payment/cancel`,
     metadata: { vendorId: req.user.id, plan: "premium" },
-    subscription_data: priceId ? undefined : {},
     client_reference_id: req.user.id,
   });
   await col("transactions").insertOne({
@@ -283,7 +287,7 @@ r.post("/payments/verify-session", requireAuth, requireRole("vendor"), async (re
   const tx = await col("transactions").findOne({ stripeSessionId: sessionId, vendorId: req.user.id });
   if (!tx) return res.status(404).json({ message: "Transaction not found." });
   const session = await s.checkout.sessions.retrieve(sessionId);
-  if (session.payment_status === "paid" || session.status === "complete") { await activatePremium(tx); return res.json({ message: "Premium activated", status: "paid" }); }
+  if (session.payment_status === "paid" || session.status === "complete") { await activatePremium(tx, session.subscription); return res.json({ message: "Premium activated", status: "paid" }); }
   res.json({ message: "Payment not completed yet", status: tx.status });
 });
 
@@ -312,7 +316,7 @@ export async function handleStripeWebhook(req, res) {
   if (event.type === "checkout.session.completed") {
     const session = event.data.object;
     const tx = await col("transactions").findOne({ stripeSessionId: session.id });
-    if (tx) await activatePremium({ ...tx, stripeSubscriptionId: session.subscription || tx.stripeSubscriptionId });
+    if (tx) await activatePremium(tx, session.subscription);
   }
   if (event.type === "customer.subscription.deleted") {
     const subId = event.data.object.id;

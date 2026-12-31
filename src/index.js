@@ -8,7 +8,14 @@ import { setAuth } from "./middleware.js";
 import routes, { handleStripeWebhook } from "./routes.js";
 
 const app = express();
-app.use(cors({ origin: [...new Set([...(process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean), "https://pizzahub-two-nu.vercel.app"])], credentials: true }));
+app.use(cors({
+  origin: [...new Set([
+    ...(process.env.CLIENT_URL || "http://localhost:3000").split(",").map((s) => s.trim()).filter(Boolean),
+    ...(process.env.NODE_ENV !== "production" ? ["http://localhost:3000"] : []),
+    "https://pizzahub-two-nu.vercel.app",
+  ])],
+  credentials: true,
+}));
 
 await connectDB();
 const auth = createAuth();
@@ -24,6 +31,8 @@ app.use((_req, res) => res.status(404).json({ message: "API route not found" }))
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ message: "Server error" }); });
 
-const port = process.env.PORT || 5000;
-app.listen(port, () => console.log(`PizzaHub server on http://localhost:${port}`));
+if (!process.env.VERCEL) {
+  const port = process.env.PORT || 5000;
+  app.listen(port, () => console.log(`PizzaHub server on http://localhost:${port}`));
+}
 export default app;
