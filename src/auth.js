@@ -18,7 +18,7 @@ export function createAuth() {
       "https://pizzahub-two-nu.vercel.app",
     ])],
     advanced: process.env.NODE_ENV === "production" || process.env.VERCEL
-      ? { defaultCookieAttributes: { sameSite: "none", secure: true } }
+      ? { defaultCookieAttributes: { sameSite: "lax", secure: true } }
       : undefined,
     database: mongodbAdapter(db),
     emailAndPassword: { enabled: true, minPasswordLength: 6, maxPasswordLength: 128 },
