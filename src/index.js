@@ -27,6 +27,8 @@ app.use(express.json({ limit: "10mb" }));
 
 app.all("/api/auth/*", (req, res) => toNodeHandler(auth)(req, res));
 app.use("/api", routes);
+const primaryClient = (process.env.CLIENT_URL || "https://pizzahub-two-nu.vercel.app").split(",")[0].trim().replace(/\/$/, "");
+app.get(/^\/(?!api(\/|$)).*/, (req, res) => res.redirect(302, `${primaryClient}${req.originalUrl}`));
 app.use((_req, res) => res.status(404).json({ message: "API route not found" }));
 // eslint-disable-next-line no-unused-vars
 app.use((err, _req, res, _next) => { console.error(err); res.status(500).json({ message: "Server error" }); });

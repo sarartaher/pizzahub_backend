@@ -43,6 +43,6 @@ Public sign-up can only create `customer`/`vendor` (enforced server-side in a Be
 Use `4242 4242 4242 4242`, any future date, any CVC. Webhook: `stripe listen --forward-to localhost:5000/api/payments/webhook` locally, or a production webhook endpoint pointing at `/api/payments/webhook`.
 
 ## Repositories & live site
-- Client repo: https://github.com/<you>/pizzahub-client
-- Server repo: https://github.com/<you>/pizzahub-server
-- Live site: https://<your-client>.vercel.app
+- Client repo: https://github.com/sarartaher/pizzahub
+- Server repo: https://github.com/sarartaher/pizzahub_backend
+- Live site: https://pizzahub-two-nu.vercel.app
