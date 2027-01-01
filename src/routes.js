@@ -28,7 +28,9 @@ r.get("/menu-items", async (req, res) => {
   if (location) q.location = { $regex: location, $options: "i" };
   const sortOpt = sort === "price-asc" ? { price: 1 } : sort === "price-desc" ? { price: -1 } : { createdAt: -1 };
   const items = await col("menuItems").find(q).sort(sortOpt).limit(100).toArray();
-  res.json(await Promise.all(items.map(enrich)));
+  const enriched = await Promise.all(items.map(enrich));
+  if (!sort) enriched.sort((a, b) => Number(b.vendor?.subscriptionPlan === "premium") - Number(a.vendor?.subscriptionPlan === "premium"));
+  res.json(enriched);
 });
 
 r.get("/menu-items/mine", requireAuth, requireRole("vendor"), async (req, res) => {

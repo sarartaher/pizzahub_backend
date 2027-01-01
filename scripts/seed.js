@@ -28,12 +28,16 @@ const samples = [
   ["Garden Verde", "Vegetarian Pizzas", "Grilled zucchini, pesto swirl, cherry tomatoes, red onion, mozzarella.", 14.49, "Riverside"],
   ["Smoked Pepperoni Beast", "Meat Lovers", "Double pepperoni, smoked scamorza, chili honey drizzle.", 17.99, "Downtown"],
   ["Truffle Funghi", "Specialty / Gourmet Pizzas", "Wild mushrooms, truffle cream, thyme, aged parmesan.", 19.99, "Old Town"],
+  ["Garlic Parmesan Knots", "Sides & Appetizers", "Six warm sourdough knots brushed with roasted garlic herb butter and marinara.", 7.99, "Midtown"],
+  ["Classic Tiramisu & Soda", "Beverages & Desserts", "Espresso-soaked mascarpone tiramisu paired with chilled craft blood-orange soda.", 9.49, "Riverside"],
 ];
 const imgs = [
   "https://images.unsplash.com/photo-1574071318508-1cdbab80d002?auto=format&fit=crop&w=900&q=80",
   "https://images.unsplash.com/photo-1513104890138-7c749659a591?auto=format&fit=crop&w=900&q=80",
   "https://images.unsplash.com/photo-1565299624946-b28f40a0ae38?auto=format&fit=crop&w=900&q=80",
   "https://images.unsplash.com/photo-1593560708920-61dd98c46a4e?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?auto=format&fit=crop&w=900&q=80",
+  "https://images.unsplash.com/photo-1571115177098-24ec42ed204d?auto=format&fit=crop&w=900&q=80",
 ];
 for (let i = 0; i < samples.length; i++) {
   const [itemName, category, description, price, location] = samples[i];
